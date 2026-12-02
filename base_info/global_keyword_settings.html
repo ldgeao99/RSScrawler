@@ -359,7 +359,12 @@
             });
         }
 
+        // 저장 요청이 끝나기 전에 Enter/추가 버튼을 다시 누르면 같은 단어가 두 번 등록되므로,
+        // 저장 중에는 다른 추가·삭제를 받지 않는다.
+        let keywordSaveInFlight = false;
+
         async function addCategorized(cat) {
+            if (keywordSaveInFlight) return;
             const input = document.getElementById(`input-${cat}`);
             const kw = input.value.trim();
 
@@ -394,6 +399,7 @@
         }
 
         async function deleteCategorized(cat, index) {
+            if (keywordSaveInFlight) return;
             if (categorizedKeywords[cat] && categorizedKeywords[cat][index] !== undefined) {
                 const targetKw = categorizedKeywords[cat][index];
 
@@ -413,6 +419,7 @@
         }
 
         async function updateKeywordsBackend(dataToSend) {
+            keywordSaveInFlight = true;
             try {
                 const response = await fetch('/api/global-keywords', {
                     method: 'POST',
@@ -428,6 +435,8 @@
                 console.error("키워드 저장 실패:", err);
                 alert(`❌ 백엔드 키워드 반영에 실패했습니다.\n사유: ${err.message}`);
                 return false;
+            } finally {
+                keywordSaveInFlight = false;
             }
         }
 
@@ -491,6 +500,7 @@
         }
 
         async function addBlacklist() {
+            if (keywordSaveInFlight) return;
             const input = document.getElementById('new-blacklist-input');
             const bl = input.value.trim();
 
@@ -519,6 +529,7 @@
         }
 
         async function deleteBlacklist(index) {
+            if (keywordSaveInFlight) return;
             const targetBl = blacklist[index];
 
             if (!confirm(`제외 단어 '${targetBl}' 를 정말 삭제하시겠습니까?`)) return;
@@ -536,6 +547,7 @@
         }
 
         async function updateBlacklistBackend(dataToSend) {
+            keywordSaveInFlight = true;
             try {
                 const response = await fetch('/api/global-blacklist', {
                     method: 'POST',
@@ -552,6 +564,8 @@
                 console.error("제외 단어 저장 실패:", err);
                 alert(`❌ 저장에 실패했습니다.\n사유: ${err.message}`);
                 return false;
+            } finally {
+                keywordSaveInFlight = false;
             }
         }
 
@@ -618,6 +632,7 @@
         }
 
         async function addTempBlacklist() {
+            if (keywordSaveInFlight) return;
             const input = document.getElementById('new-temp-blacklist-input');
             const bl = input.value.trim();
 
@@ -646,6 +661,7 @@
         }
 
         async function deleteTempBlacklist(index) {
+            if (keywordSaveInFlight) return;
             const targetBl = tempBlacklist[index];
 
             if (!confirm(`임시 제외 단어 '${targetBl}' 를 정말 삭제하시겠습니까?`)) return;
@@ -663,6 +679,7 @@
         }
 
         async function updateTempBlacklistBackend(dataToSend) {
+            keywordSaveInFlight = true;
             try {
                 const response = await fetch('/api/global-blacklist-temp', {
                     method: 'POST',
@@ -679,6 +696,8 @@
                 console.error("임시 제외 단어 저장 실패:", err);
                 alert(`❌ 저장에 실패했습니다.\n사유: ${err.message}`);
                 return false;
+            } finally {
+                keywordSaveInFlight = false;
             }
         }
 

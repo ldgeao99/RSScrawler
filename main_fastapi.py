@@ -744,13 +744,23 @@ def load_keywords(file_path=KEYWORD_DB_FILE, default=DEFAULT_CATEGORIZED_KEYWORD
                     if key not in data: data[key] = []
                 if "company_us" in data: del data["company_us"]
                 if "company" in data: del data["company"]
-                return data
+                return unique_categorized(data)
         except Exception:
             pass
     return default
 
 
 def save_keywords(keywords, file_path=KEYWORD_DB_FILE): _safe_atomic_write(file_path, keywords)
+
+
+def unique_keywords(items):
+    """순서를 유지한 채 중복·빈 단어를 뺀다. 화면에서 추가를 연타해 같은 단어가 두 번 넘어와도 한 번만 저장한다."""
+    return list(dict.fromkeys(kw for kw in items if isinstance(kw, str) and kw.strip()))
+
+
+def unique_categorized(categorized):
+    return {key: unique_keywords(value) if isinstance(value, list) else value
+            for key, value in categorized.items()}
 
 
 def keyword_matches(kw: str, title: str) -> bool:
@@ -771,7 +781,8 @@ def load_blacklist(file_path=BLACKLIST_DB_FILE, default=DEFAULT_BLACKLIST):
     if os.path.exists(file_path):
         try:
             with open(file_path, "r", encoding="utf-8") as f:
-                return json.load(f)
+                data = json.load(f)
+                return unique_keywords(data) if isinstance(data, list) else data
         except Exception:
             pass
     return default
@@ -1823,7 +1834,7 @@ async def post_keywords(updated_categorized: dict):
         newly_added = list(_flatten_categorized_keywords(updated_categorized) - _flatten_categorized_keywords(cached_keywords))
 
         cached_keywords.clear()
-        cached_keywords.update(updated_categorized)
+        cached_keywords.update(unique_categorized(updated_categorized))
         save_keywords(cached_keywords)
 
         positive_set = set(cached_keywords.get("positive", []))
@@ -1840,7 +1851,7 @@ async def post_global_keywords(updated_categorized: dict):
         newly_added = list(_flatten_categorized_keywords(updated_categorized) - _flatten_categorized_keywords(cached_global_keywords))
 
         cached_global_keywords.clear()
-        cached_global_keywords.update(updated_categorized)
+        cached_global_keywords.update(unique_categorized(updated_categorized))
         save_keywords(cached_global_keywords, GLOBAL_KEYWORD_DB_FILE)
 
         positive_set = set(cached_global_keywords.get("positive", []))
@@ -1913,7 +1924,7 @@ async def post_blacklist(updated_blacklist: list = Body(...)):
         newly_added = list(new_set - old_set)
 
         cached_blacklist.clear()
-        cached_blacklist.extend(updated_blacklist)
+        cached_blacklist.extend(unique_keywords(updated_blacklist))
         save_blacklist(cached_blacklist)
 
         _relocate_newly_blacklisted(newly_added, cached_stream, cached_filtered, cached_blacklisted,
@@ -1930,7 +1941,7 @@ async def post_temp_blacklist(updated_blacklist: list = Body(...)):
         newly_added = list(new_set - old_set)
 
         cached_temp_blacklist.clear()
-        cached_temp_blacklist.extend(updated_blacklist)
+        cached_temp_blacklist.extend(unique_keywords(updated_blacklist))
         save_blacklist(cached_temp_blacklist, TEMP_BLACKLIST_DB_FILE)
 
         _relocate_newly_blacklisted(newly_added, cached_stream, cached_filtered, cached_blacklisted,
@@ -1947,7 +1958,7 @@ async def post_global_blacklist(updated_blacklist: list = Body(...)):
         newly_added = list(new_set - old_set)
 
         cached_global_blacklist.clear()
-        cached_global_blacklist.extend(updated_blacklist)
+        cached_global_blacklist.extend(unique_keywords(updated_blacklist))
         save_blacklist(cached_global_blacklist, GLOBAL_BLACKLIST_DB_FILE)
 
         _relocate_newly_blacklisted(newly_added, cached_global_stream, cached_global_filtered, cached_global_blacklisted,
@@ -1964,7 +1975,7 @@ async def post_global_temp_blacklist(updated_blacklist: list = Body(...)):
         newly_added = list(new_set - old_set)
 
         cached_global_temp_blacklist.clear()
-        cached_global_temp_blacklist.extend(updated_blacklist)
+        cached_global_temp_blacklist.extend(unique_keywords(updated_blacklist))
         save_blacklist(cached_global_temp_blacklist, GLOBAL_TEMP_BLACKLIST_DB_FILE)
 
         _relocate_newly_blacklisted(newly_added, cached_global_stream, cached_global_filtered, cached_global_blacklisted,
@@ -2131,7 +2142,7 @@ async def post_disclosure_keywords(updated_categorized: dict):
         newly_added = list(_flatten_categorized_keywords(updated_categorized) - _flatten_categorized_keywords(cached_disclosure_keywords))
 
         cached_disclosure_keywords.clear()
-        cached_disclosure_keywords.update(updated_categorized)
+        cached_disclosure_keywords.update(unique_categorized(updated_categorized))
         save_keywords(cached_disclosure_keywords, DISCLOSURE_KEYWORD_DB_FILE)
 
         positive_set = set(cached_disclosure_keywords.get("positive", []))
@@ -2150,7 +2161,7 @@ async def post_disclosure_blacklist(updated_blacklist: list = Body(...)):
         newly_added = list(new_set - old_set)
 
         cached_disclosure_blacklist.clear()
-        cached_disclosure_blacklist.extend(updated_blacklist)
+        cached_disclosure_blacklist.extend(unique_keywords(updated_blacklist))
         save_blacklist(cached_disclosure_blacklist, DISCLOSURE_BLACKLIST_DB_FILE)
 
         _relocate_newly_blacklisted(newly_added, cached_disclosure_stream, cached_disclosure_filtered, cached_disclosure_blacklisted,
@@ -2167,7 +2178,7 @@ async def post_disclosure_temp_blacklist(updated_blacklist: list = Body(...)):
         newly_added = list(new_set - old_set)
 
         cached_disclosure_temp_blacklist.clear()
-        cached_disclosure_temp_blacklist.extend(updated_blacklist)
+        cached_disclosure_temp_blacklist.extend(unique_keywords(updated_blacklist))
         save_blacklist(cached_disclosure_temp_blacklist, DISCLOSURE_TEMP_BLACKLIST_DB_FILE)
 
         _relocate_newly_blacklisted(newly_added, cached_disclosure_stream, cached_disclosure_filtered, cached_disclosure_blacklisted,
