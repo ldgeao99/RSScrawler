@@ -451,8 +451,21 @@ def translate_title_to_korean(title: str) -> str:
     return title
 
 
-def should_translate_title(url: str) -> bool:
-    return any(domain in url for domain in ENGLISH_TITLE_TRANSLATE_DOMAINS)
+def should_translate_title(url: str, title: str = "", is_global: bool = False) -> bool:
+    """FinancialJuice처럼 지정된 도메인이거나, 해외 채널의 영문 제목(한글이 하나도 없음)이면 번역한다.
+    도메인 목록만 보던 시절엔 로이터·블룸버그 등 새로 등록한 해외 채널이 번역되지 않았다."""
+    if any(domain in url for domain in ENGLISH_TITLE_TRANSLATE_DOMAINS):
+        return True
+    return is_global and bool(re.search(r'[A-Za-z]', title)) and not re.search(r'[가-힣]', title)
+
+
+def translate_foreign_title(title: str, url: str = "") -> str:
+    """해외 일반 피드 제목 번역. 구글 뉴스 RSS 제목 끝의 ' - Reuters' 같은 언론사명은 번역하지 않고 붙인다."""
+    if "news.google.com" in url:
+        match = re.match(r'^(.*\S)\s+-\s+([^-]{1,40})$', title)
+        if match:
+            return f"{translate_title_to_korean(match.group(1))} - {match.group(2).strip()}"
+    return translate_title_to_korean(title)
 
 
 # 콜론(':') 왼쪽 발언자 표기에서, 번역기가 오역하기 쉬운 조각을 고정 치환한다.
@@ -1218,13 +1231,13 @@ def rss_monitor_thread(
                             print(f"    🔁 [중복 스킵] {resolved_source_name} ➔ 동일 제목 기사 중복 감지: {original_title[:30]}...")
                             continue
 
-                        # 🌐 [해외] 영문 전용 피드(FinancialJuice 등)는 제목을 한글로 번역한 뒤
+                        # 🌐 [해외] 영문 제목(FinancialJuice, 로이터·블룸버그 등)은 한글로 번역한 뒤
                         # 이후 블랙리스트/키워드 매칭도 번역된 한글 제목 기준으로 수행되게 한다.
-                        if should_translate_title(url):
+                        if should_translate_title(url, title, is_global):
                             if "financialjuice.com" in url:
                                 title = translate_financialjuice_title(title)
                             else:
-                                title = translate_title_to_korean(title)
+                                title = translate_foreign_title(title, url)
                             if title != original_title:
                                 print(f"    🌐 [제목 번역] '{original_title[:30]}...' → '{title[:30]}...'")
 
