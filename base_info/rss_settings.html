@@ -131,9 +131,14 @@
 
         // 데이터 로드
         async function loadRssChannels() {
+            // 3초 자동 갱신이 표 전체를 다시 그리면 수정 중인 입력칸이 새로 만들어져 포커스와 입력 내용이 사라진다.
+            // 수정 중에는 갱신을 건너뛰고, 저장·취소로 수정이 끝나면 다음 주기부터 다시 갱신한다.
+            if (editIndex !== null) return;
             try {
                 const response = await fetch('/api/rss');
-                rssList = await response.json();
+                const channels = await response.json();
+                if (editIndex !== null) return;  // 응답을 기다리는 사이 수정을 시작한 경우
+                rssList = channels;
                 renderTable();
             } catch (error) {
                 console.error("채널 로드 오류:", error);
