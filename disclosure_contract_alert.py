@@ -24,8 +24,9 @@ def _label(text):
 def parse_supply_contract(body_html):
     rows = _Rows(body_html).rows
     # 정정공시는 정정 내역 표 뒤에 정정 후 전체 양식이 붙으므로 본 양식 첫 행부터 읽는다.
+    # 첫 행 이름은 양식에 따라 '판매ㆍ공급계약 구분' 또는 '판매ㆍ공급계약 내용'이다.
     start = next((i for i, row in enumerate(rows)
-                  if row and re.match(r'판매.?공급계약구분', _label(row[0]['text']))), None)
+                  if row and re.match(r'판매.?공급계약(구분|내용)', _label(row[0]['text']))), None)
     if start is None:
         raise ValueError('단일판매ㆍ공급계약 본문 양식을 찾지 못했습니다.')
     fields = {}
@@ -41,7 +42,8 @@ def parse_supply_contract(body_html):
     return {
         'amount': amount,
         'sales_ratio': fields.get('매출액대비(%)'),
-        'counterparty': fields.get('계약상대'),
+        # 항목명이 '계약상대'(하위 칸)인 양식과 '3. 계약상대방' 행에 바로 값이 오는 양식이 있다.
+        'counterparty': fields.get('계약상대') or fields.get('계약상대방'),
         'start': fields.get('시작일'),
         'end': fields.get('종료일'),
     }

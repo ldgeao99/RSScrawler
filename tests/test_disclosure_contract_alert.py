@@ -29,6 +29,13 @@ class SupplyContractTest(unittest.TestCase):
         self.assertEqual(parsed['amount'], Decimal('89866138541'))
         self.assertEqual(parsed['counterparty'], '한국전력공사')
 
+    def test_parses_form_with_contract_content_row(self):
+        # 첫 행이 '1. 판매ㆍ공급계약 내용'이고 '3. 계약상대방' 행에 바로 회사명이 오는 양식(에스티아이 2026-12-07).
+        body = (FIXTURES / 'sti_body.html').read_text(encoding='utf-8')
+        self.assertEqual(contract.parse_supply_contract(body), {
+            'amount': Decimal('96488840000'), 'sales_ratio': '29.4', 'counterparty': '삼성전자',
+            'start': '2026-12-03', 'end': '2027-04-05'})
+
     def test_formats_amount_in_eok(self):
         self.assertEqual(contract.format_supply_contract(contract.parse_supply_contract(BODY)),
                          '* 계약금액 : 712억\n* 매출액대비 : 15.10%\n'
