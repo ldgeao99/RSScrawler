@@ -39,7 +39,11 @@ def parse_supply_contract(body_html):
                    if key in fields and _number(fields[key]) is not None), None)
     if amount is None:
         raise ValueError('계약금액을 찾지 못했습니다.')
+    # 새 양식은 '판매ㆍ공급계약 내용' 행에 품목이 오고, 예전 양식은 '구분'(기타 판매ㆍ공급계약 등) 아래
+    # '- 체결계약명'에 실제 계약 내용이 온다.
+    content = next((value for key, value in fields.items() if re.fullmatch(r'판매.?공급계약내용|체결계약명', key)), None)
     return {
+        'content': content,
         'amount': amount,
         'sales_ratio': fields.get('매출액대비(%)'),
         # 항목명이 '계약상대'(하위 칸)인 양식과 '3. 계약상대방' 행에 바로 값이 오는 양식이 있다.
@@ -64,6 +68,7 @@ def _present(value):
 def format_supply_contract(contract):
     ratio = _present(contract['sales_ratio'])
     lines = [
+        f'* 판매ㆍ공급계약 내용 : {_present(contract.get("content"))}',
         f'* 계약금액 : {_eok(contract["amount"])}',
         f'* 매출액대비 : {ratio}%' if ratio != '-' else '* 매출액대비 : -',
         f'* 계약상대 : {_present(contract["counterparty"])}',
