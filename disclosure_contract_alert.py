@@ -68,9 +68,9 @@ def _present(value):
 def format_supply_contract(contract):
     ratio = _present(contract['sales_ratio'])
     lines = [
-        f'* 판매ㆍ공급계약 내용 : {_present(contract.get("content"))}',
-        f'* 계약금액 : {_eok(contract["amount"])}',
+        f'* 판매ㆍ공급 : {_present(contract.get("content"))}',
         f'* 매출액대비 : {ratio}%' if ratio != '-' else '* 매출액대비 : -',
+        f'* 계약금액 : {_eok(contract["amount"])}',
         f'* 계약상대 : {_present(contract["counterparty"])}',
         f'* 계약기간 : {_present(contract["start"])}~{_present(contract["end"])}',
     ]
