@@ -22,7 +22,7 @@ class SupplyContractTest(unittest.TestCase):
     def test_parses_contract_fields(self):
         self.assertEqual(contract.parse_supply_contract(BODY), {
             'content': '화학 제품 공급 계약', 'amount': Decimal('71194900000'), 'sales_ratio': '15.10', 'counterparty': '글로벌 화학 회사',
-            'start': '2027-01-01', 'end': '2031-12-31'})
+            'start': '2027-01-01', 'end': '2031-12-31', 'withheld_until': '2031-12-31'})
 
     def test_corrected_filing_uses_amount_after_correction(self):
         parsed = contract.parse_supply_contract(CORRECTED)
@@ -40,7 +40,7 @@ class SupplyContractTest(unittest.TestCase):
         body = (FIXTURES / 'sti_body.html').read_text(encoding='utf-8')
         self.assertEqual(contract.parse_supply_contract(body), {
             'content': '반도체 제조장비 공급', 'amount': Decimal('96488840000'), 'sales_ratio': '29.4', 'counterparty': '삼성전자',
-            'start': '2026-12-03', 'end': '2027-04-05'})
+            'start': '2026-12-03', 'end': '2027-04-05', 'withheld_until': '-'})
 
     def test_message_order_matches_requested_format(self):
         # 빅텍 2026-12-08 (자율공시) 알림 요청 형식
@@ -48,6 +48,14 @@ class SupplyContractTest(unittest.TestCase):
         self.assertEqual(contract.format_supply_contract(contract.parse_supply_contract(body)),
                          '* 판매ㆍ공급 : 수출용 K2 전차 열상유닛\n* 매출액대비 : 9.03%\n* 계약금액 : 75.0억\n'
                          '* 계약상대 : 한화시스템 주식회사\n* 계약기간 : 2026-12-08~2029-02-15')
+
+    def test_withheld_amount_still_sends_other_fields(self):
+        # 팬엔터테인먼트 2026-12-08: 계약금액 공시유보(경영상 비밀유지)
+        body = (FIXTURES / 'pan_body.html').read_text(encoding='utf-8')
+        self.assertEqual(contract.format_supply_contract(contract.parse_supply_contract(body)),
+                         '* 판매ㆍ공급 : SBS드라마 &lt;대시&gt; 제작공급\n* 매출액대비 : -\n'
+                         '* 계약금액 : 비공개(유보기한 2031-12-07)\n* 계약상대 : 스튜디오에스\n'
+                         '* 계약기간 : 2026-12-08~2027-07-31')
 
     def test_formats_amount_in_eok(self):
         self.assertEqual(contract.format_supply_contract(contract.parse_supply_contract(BODY)),

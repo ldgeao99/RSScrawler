@@ -37,8 +37,7 @@ def parse_supply_contract(body_html):
             fields.setdefault(_label(texts[index]), texts[index + 1])
     amount = next((_number(fields[key]) for key in ('계약금액(원)', '계약금액총액(원)', '확정계약금액(원)')
                    if key in fields and _number(fields[key]) is not None), None)
-    if amount is None:
-        raise ValueError('계약금액을 찾지 못했습니다.')
+    # 계약금액을 공시유보(경영상 비밀유지 등)하면 금액 칸이 '-'로 온다. 이때도 나머지 항목은 보낸다.
     # 새 양식은 '판매ㆍ공급계약 내용' 행에 품목이 오고, 예전 양식은 '구분'(기타 판매ㆍ공급계약 등) 아래
     # '- 체결계약명'에 실제 계약 내용이 온다.
     content = next((value for key, value in fields.items() if re.fullmatch(r'판매.?공급계약내용|체결계약명', key)), None)
@@ -50,6 +49,7 @@ def parse_supply_contract(body_html):
         'counterparty': fields.get('계약상대') or fields.get('계약상대방'),
         'start': fields.get('시작일'),
         'end': fields.get('종료일'),
+        'withheld_until': fields.get('유보기한'),
     }
 
 
@@ -65,12 +65,19 @@ def _present(value):
     return value if value and value != '-' else '-'
 
 
+def _amount_text(contract):
+    if contract['amount'] is not None:
+        return _eok(contract['amount'])
+    until = _present(contract.get('withheld_until'))
+    return f'비공개(유보기한 {until})' if until != '-' else '비공개'
+
+
 def format_supply_contract(contract):
     ratio = _present(contract['sales_ratio'])
     lines = [
         f'* 판매ㆍ공급 : {_present(contract.get("content"))}',
         f'* 매출액대비 : {ratio}%' if ratio != '-' else '* 매출액대비 : -',
-        f'* 계약금액 : {_eok(contract["amount"])}',
+        f'* 계약금액 : {_amount_text(contract)}',
         f'* 계약상대 : {_present(contract["counterparty"])}',
         f'* 계약기간 : {_present(contract["start"])}~{_present(contract["end"])}',
     ]
