@@ -459,6 +459,19 @@ def should_translate_title(url: str, title: str = "", is_global: bool = False) -
     return is_global and bool(re.search(r'[A-Za-z]', title)) and not re.search(r'[가-힣]', title)
 
 
+# 🌐 [해외] 번역 뒤 인명·고유명사 표기를 통일한다. 번역기가 원문 그대로 두거나("Jensen Huang")
+# 띄어 쓰는("젠슨 황") 경우를 모두 잡도록 정규식으로 둔다. 새 표기가 필요하면 여기에 추가.
+GLOBAL_TITLE_REPLACEMENTS = [
+    (r'Jensen\s+Huang|젠슨\s*황', '젠슨황'),
+]
+
+
+def apply_global_title_replacements(title: str) -> str:
+    for pattern, replacement in GLOBAL_TITLE_REPLACEMENTS:
+        title = re.sub(pattern, replacement, title, flags=re.IGNORECASE)
+    return title
+
+
 def translate_foreign_title(title: str, url: str = "") -> str:
     """해외 일반 피드 제목 번역. 구글 뉴스 RSS 제목 끝의 ' - Reuters' 같은 언론사명은 번역하지 않고 붙인다."""
     if "news.google.com" in url:
@@ -1238,6 +1251,7 @@ def rss_monitor_thread(
                                 title = translate_financialjuice_title(title)
                             else:
                                 title = translate_foreign_title(title, url)
+                            title = apply_global_title_replacements(title)
                             if title != original_title:
                                 print(f"    🌐 [제목 번역] '{original_title[:30]}...' → '{title[:30]}...'")
 
