@@ -43,6 +43,12 @@ class ForeignTitleTranslationTest(unittest.TestCase):
         self.assertEqual(self.replace('Tesla의 로보택시, TESLA 주가'), '테슬라의 로보택시, 테슬라 주가')
         self.assertEqual(self.replace('Teslas 판매'), 'Teslas 판매')
 
+    def test_google_and_meta_become_korean(self):
+        self.assertEqual(self.replace('Google의 AI, GOOGLE 검색'), '구글의 AI, 구글 검색')
+        self.assertEqual(self.replace('Meta, 스마트 안경 출시'), '메타, 스마트 안경 출시')
+        # 다른 영어 단어의 일부는 바꾸지 않는다.
+        self.assertEqual(self.replace('Metals 가격, Googled'), 'Metals 가격, Googled')
+
     def test_jensen_huang_is_unified(self):
         self.assertEqual(self.replace('Jensen Huang의 국회 의사당 출현 이후 유럽 칩 주식이 혼합되었습니다. - WSJ'),
                          '젠슨황의 국회 의사당 출현 이후 유럽 칩 주식이 혼합되었습니다. - WSJ')

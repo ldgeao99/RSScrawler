@@ -466,6 +466,8 @@ GLOBAL_TITLE_REPLACEMENTS = [
     # 영문 뒤에 바로 조사가 붙어도('Nvidia의') 잡도록 \b 대신 영문자 경계만 본다.
     (r'(?<![A-Za-z])Nvidia(?![A-Za-z])|엔비디어|엔 비디아', '엔비디아'),
     (r'(?<![A-Za-z])Tesla(?![A-Za-z])|테 슬라', '테슬라'),
+    (r'(?<![A-Za-z])Google(?![A-Za-z])', '구글'),
+    (r'(?<![A-Za-z])Meta(?![A-Za-z])', '메타'),
 ]
 
 
