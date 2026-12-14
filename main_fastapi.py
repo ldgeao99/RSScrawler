@@ -466,7 +466,18 @@ GLOBAL_TITLE_REPLACEMENTS = [
 ]
 
 
-def apply_global_title_replacements(title: str) -> str:
+# 원문 영어 그대로 두어야 하는 용어. 원문 제목에 영어 패턴이 있을 때만, 번역기가 만든 한국어 표기
+# (두 번째 정규식)를 원문 표기로 되돌린다. 원문 조건을 걸어 '트럼프 계정'(SNS) 같은 다른 뜻은 건드리지 않는다.
+GLOBAL_TITLE_KEEP_ENGLISH = [
+    (r'Trump\s+accounts?', r'트럼프\s*(?:아동\s*)?(?:저축\s*)?(?:계좌|계정|어카운트|account)(?:s|들)?'),
+]
+
+
+def apply_global_title_replacements(title: str, original_title: str = "") -> str:
+    for english, translated in GLOBAL_TITLE_KEEP_ENGLISH:
+        match = re.search(english, original_title, flags=re.IGNORECASE)
+        if match:
+            title = re.sub(translated, lambda _: match.group(0), title, flags=re.IGNORECASE)
     for pattern, replacement in GLOBAL_TITLE_REPLACEMENTS:
         title = re.sub(pattern, replacement, title, flags=re.IGNORECASE)
     return title
@@ -1251,7 +1262,7 @@ def rss_monitor_thread(
                                 title = translate_financialjuice_title(title)
                             else:
                                 title = translate_foreign_title(title, url)
-                            title = apply_global_title_replacements(title)
+                            title = apply_global_title_replacements(title, original_title)
                             if title != original_title:
                                 print(f"    🌐 [제목 번역] '{original_title[:30]}...' → '{title[:30]}...'")
 

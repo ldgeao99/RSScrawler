@@ -19,12 +19,20 @@ def _load(*names, **namespace):
 class ForeignTitleTranslationTest(unittest.TestCase):
     def setUp(self):
         ns = _load('should_translate_title', 'translate_foreign_title', 'apply_global_title_replacements',
-                   'GLOBAL_TITLE_REPLACEMENTS',
+                   'GLOBAL_TITLE_REPLACEMENTS', 'GLOBAL_TITLE_KEEP_ENGLISH',
                    ENGLISH_TITLE_TRANSLATE_DOMAINS=['financialjuice.com'],
                    translate_title_to_korean=lambda text: f'[ko]{text}')
         self.should = ns['should_translate_title']
         self.translate = ns['translate_foreign_title']
         self.replace = ns['apply_global_title_replacements']
+
+    def test_trump_accounts_stays_english(self):
+        original = 'Treasury opens Trump accounts for newborns'
+        self.assertEqual(self.replace('재무부, 신생아 위한 트럼프 계좌 개설', original), '재무부, 신생아 위한 Trump accounts 개설')
+        self.assertEqual(self.replace('재무부, Trump accounts 개설', original), '재무부, Trump accounts 개설')
+        # 원문에 Trump accounts가 없으면 '트럼프 계정'(SNS 등)은 그대로 둔다.
+        self.assertEqual(self.replace('트럼프 계정 정지', 'Trump account suspended on X'.replace('Trump account', 'Trump\'s account')),
+                         '트럼프 계정 정지')
 
     def test_jensen_huang_is_unified(self):
         self.assertEqual(self.replace('Jensen Huang의 국회 의사당 출현 이후 유럽 칩 주식이 혼합되었습니다. - WSJ'),
