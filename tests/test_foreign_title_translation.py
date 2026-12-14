@@ -39,6 +39,10 @@ class ForeignTitleTranslationTest(unittest.TestCase):
         self.assertEqual(self.replace('Nvidia의 신형 칩'), '엔비디아의 신형 칩')
         self.assertEqual(self.replace('NvidiaX 투자'), 'NvidiaX 투자')
 
+    def test_tesla_becomes_korean(self):
+        self.assertEqual(self.replace('Tesla의 로보택시, TESLA 주가'), '테슬라의 로보택시, 테슬라 주가')
+        self.assertEqual(self.replace('Teslas 판매'), 'Teslas 판매')
+
     def test_jensen_huang_is_unified(self):
         self.assertEqual(self.replace('Jensen Huang의 국회 의사당 출현 이후 유럽 칩 주식이 혼합되었습니다. - WSJ'),
                          '젠슨황의 국회 의사당 출현 이후 유럽 칩 주식이 혼합되었습니다. - WSJ')
