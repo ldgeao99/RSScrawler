@@ -463,6 +463,8 @@ def should_translate_title(url: str, title: str = "", is_global: bool = False) -
 # 띄어 쓰는("젠슨 황") 경우를 모두 잡도록 정규식으로 둔다. 새 표기가 필요하면 여기에 추가.
 GLOBAL_TITLE_REPLACEMENTS = [
     (r'Jensen\s+Huang|젠슨\s*황', '젠슨황'),
+    # 영문 뒤에 바로 조사가 붙어도('Nvidia의') 잡도록 \b 대신 영문자 경계만 본다.
+    (r'(?<![A-Za-z])Nvidia(?![A-Za-z])|엔비디어|엔 비디아', '엔비디아'),
 ]
 
 

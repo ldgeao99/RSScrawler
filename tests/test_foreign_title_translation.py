@@ -34,6 +34,11 @@ class ForeignTitleTranslationTest(unittest.TestCase):
         self.assertEqual(self.replace('트럼프 계정 정지', 'Trump account suspended on X'.replace('Trump account', 'Trump\'s account')),
                          '트럼프 계정 정지')
 
+    def test_nvidia_becomes_korean(self):
+        self.assertEqual(self.replace('Nvidia 주가 급등, NVIDIA 시총 1위'), '엔비디아 주가 급등, 엔비디아 시총 1위')
+        self.assertEqual(self.replace('Nvidia의 신형 칩'), '엔비디아의 신형 칩')
+        self.assertEqual(self.replace('NvidiaX 투자'), 'NvidiaX 투자')
+
     def test_jensen_huang_is_unified(self):
         self.assertEqual(self.replace('Jensen Huang의 국회 의사당 출현 이후 유럽 칩 주식이 혼합되었습니다. - WSJ'),
                          '젠슨황의 국회 의사당 출현 이후 유럽 칩 주식이 혼합되었습니다. - WSJ')
