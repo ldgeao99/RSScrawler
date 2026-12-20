@@ -39,6 +39,11 @@ class ForeignTitleTranslationTest(unittest.TestCase):
         self.assertFalse(self.is_excluded_link('https://www.reuters.com/business/sportswear-maker-nike-2026-12-18/'))
         self.assertFalse(self.is_excluded_link('https://www.bloomberg.com/news/articles/sports-deal'))
 
+    def test_resolved_reuters_stock_page_is_excluded_by_companies(self):
+        # 구글 뉴스 링크를 원문으로 바꾼 뒤의 주소로 판별한다.
+        self.assertTrue(self.is_excluded_link(
+            'https://www.reuters.com/markets/companies/RACC.OQ/stock-story/', ['sports', 'companies']))
+
     def test_url_exclude_keyword_kinds(self):
         link = 'https://www.cnbc.com/2026/12/18/live-updates/espn.html'
         self.assertTrue(self.is_excluded_link(link, ['LIVE-UPDATES']))      # 경로 한 칸 일치
