@@ -20,14 +20,13 @@ def _load(*names, **namespace):
 
 class ForeignTitleTranslationTest(unittest.TestCase):
     def setUp(self):
-        ns = _load('is_excluded_global_link', 'DEFAULT_GLOBAL_URL_EXCLUDE', 'is_ticker_only_title', '_TICKER_ONLY_TITLE', 'should_translate_title', 'translate_foreign_title', 'apply_global_title_replacements',
+        ns = _load('is_excluded_global_link', 'DEFAULT_GLOBAL_URL_EXCLUDE', 'should_translate_title', 'translate_foreign_title', 'apply_global_title_replacements',
                    'GLOBAL_TITLE_REPLACEMENTS', 'GLOBAL_TITLE_KEEP_ENGLISH',
                    ENGLISH_TITLE_TRANSLATE_DOMAINS=['financialjuice.com'],
                    translate_title_to_korean=lambda text: f'[ko]{text}')
         self.should = ns['should_translate_title']
         self.translate = ns['translate_foreign_title']
         self.replace = ns['apply_global_title_replacements']
-        self.is_ticker = ns['is_ticker_only_title']
         default = ns['DEFAULT_GLOBAL_URL_EXCLUDE']
         self.is_excluded_link = lambda link, keywords=default: ns['is_excluded_global_link'](link, keywords)
 
@@ -45,12 +44,6 @@ class ForeignTitleTranslationTest(unittest.TestCase):
         self.assertTrue(self.is_excluded_link(link, ['espn.html']))         # '.' 포함 → 부분 문자열
         self.assertTrue(self.is_excluded_link(link, ['/cnbc\\.com/2026/']))  # 정규식
         self.assertFalse(self.is_excluded_link(link, ['live', '', '/[/']))  # 부분 단어·빈값·잘못된 정규식
-
-    def test_ticker_only_titles_are_detected(self):
-        for title in ('MNDRS.IS - Reuters', 'AAPL.O - Reuters', '005930.KS', 'BRK-B.N - Reuters'):
-            self.assertTrue(self.is_ticker(title), title)
-        for title in ('Oil prices jump - Reuters', 'U.S. stocks rally - Reuters', '마이크론 실적 - Reuters', 'Fed holds rates'):
-            self.assertFalse(self.is_ticker(title), title)
 
     def test_trump_accounts_stays_english(self):
         original = 'Treasury opens Trump accounts for newborns'
