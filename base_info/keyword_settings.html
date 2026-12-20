@@ -212,6 +212,26 @@
         <div id="blacklist-tags" class="flex flex-wrap gap-1.5 max-h-[100px] overflow-y-auto pr-1"></div>
     </div>
 
+    <!-- 제외 이름 설정 박스 (영구) -->
+    <div class="bg-slate-900 border border-slate-850 p-6 rounded-2xl shadow-xl space-y-4">
+        <div>
+            <h3 class="text-xs font-black text-violet-400 uppercase tracking-wider flex items-center gap-1.5">
+                <span>👤</span> 감시 제외 이름 등록 (영구 차단 키워드)
+            </h3>
+            <p class="text-[10px] text-slate-500 mt-0.5">※ 감시 제외 단어와 동일하게 동작합니다. 사람·기관 이름을 단어 목록과 따로 관리할 때 사용하세요.</p>
+        </div>
+        <div class="flex gap-3 bg-slate-950 p-3 rounded-xl border border-slate-800/80">
+            <input type="text" id="new-name-blacklist-input" placeholder="제외할 이름 입력..."
+                   class="flex-1 bg-slate-900 border border-slate-700 text-xs px-3 py-1.5 rounded-md focus:outline-none focus:border-violet-500 text-slate-100 placeholder:text-slate-600"
+                   onkeypress="if(event.key === 'Enter') addNameBlacklist()">
+            <button onclick="addNameBlacklist()"
+                    class="bg-violet-600 hover:bg-violet-500 text-[11px] text-white px-3 py-1.5 rounded-md font-bold transition-colors shrink-0">
+                추가
+            </button>
+        </div>
+        <div id="name-blacklist-tags" class="flex flex-wrap gap-1.5 max-h-[100px] overflow-y-auto pr-1"></div>
+    </div>
+
     <!-- 제외 키워드 설정 박스 (임시) -->
     <div class="bg-slate-900 border border-slate-850 p-6 rounded-2xl shadow-xl space-y-4">
         <div>
@@ -245,6 +265,7 @@
         let categorizedKeywords = { etc: [], sector: [], company_kr: [], global_company: [], brokerage: [], performance: [], positive: [], negative: [] };
         let blacklist = [];
         let tempBlacklist = [];
+        let nameBlacklist = [];
 
         // 카테고리별 한글 명칭 매핑 오프젝트
         const categoryNames = {
@@ -701,13 +722,147 @@
             }
         }
 
+        // ======================================================
+        // 👤 [제외 이름] 영구 차단과 동일한 로직을, 이름 전용 상태/DOM/엔드포인트로 복제.
+        // ======================================================
+        async function loadNameBlacklist() {
+            try {
+                const res = await fetch('/api/blacklist-name');
+                nameBlacklist = await res.json();
+                renderNameBlacklistTags();
+            } catch (err) {
+                console.error("제외 이름 로드 실패:", err);
+            }
+        }
+
+        let renderedNameBlacklistCount = RENDER_BATCH_SIZE;
+
+        function renderNameBlacklistTags() {
+            renderedNameBlacklistCount = Math.min(RENDER_BATCH_SIZE, nameBlacklist.length);
+            renderNameBlacklistBatch();
+        }
+
+        function renderNameBlacklistBatch() {
+            const container = document.getElementById('name-blacklist-tags');
+            container.innerHTML = '';
+
+            if (nameBlacklist.length === 0) {
+                container.innerHTML = '<span class="text-slate-600 text-[10px] py-1">등록된 제외 이름가 없습니다.</span>';
+                return;
+            }
+
+            const count = renderedNameBlacklistCount || Math.min(RENDER_BATCH_SIZE, nameBlacklist.length);
+            for (let index = 0; index < count; index++) {
+                const bl = nameBlacklist[index];
+                const tag = document.createElement('span');
+                tag.className = "inline-flex items-center gap-1 bg-violet-950/30 text-violet-300 text-[11px] px-2.5 py-1 rounded border border-violet-900/50 font-semibold";
+                tag.innerHTML = `
+                    <span>${bl}</span>
+                    <button onclick="deleteNameBlacklist(${index})" class="text-violet-400 hover:text-violet-200 font-bold ml-1 text-xs">&times;</button>
+                `;
+                container.appendChild(tag);
+            }
+
+            if (count < nameBlacklist.length) {
+                const moreTag = document.createElement('span');
+                moreTag.className = 'text-slate-600 text-[10px] py-1 w-full text-center';
+                moreTag.textContent = `⏳ 스크롤하면 더 불러옵니다 (${count}/${nameBlacklist.length})`;
+                container.appendChild(moreTag);
+            }
+        }
+
+        function setupNameBlacklistInfiniteScroll() {
+            const container = document.getElementById('name-blacklist-tags');
+            if (!container) return;
+            container.addEventListener('scroll', () => {
+                if (container.scrollTop + container.clientHeight >= container.scrollHeight - 20) {
+                    if (renderedNameBlacklistCount < nameBlacklist.length) {
+                        renderedNameBlacklistCount = Math.min(renderedNameBlacklistCount + RENDER_BATCH_SIZE, nameBlacklist.length);
+                        renderNameBlacklistBatch();
+                    }
+                }
+            });
+        }
+
+        async function addNameBlacklist() {
+            if (keywordSaveInFlight) return;
+            const input = document.getElementById('new-name-blacklist-input');
+            const bl = input.value.trim();
+
+            if (!bl) {
+                alert("제외할 이름을 입력해 주세요.");
+                return;
+            }
+
+            if (!validateKeywordInput(bl)) return;
+
+            if (nameBlacklist.includes(bl)) {
+                alert("이미 등록된 제외 이름입니다.");
+                return;
+            }
+
+            const updatedList = [bl, ...nameBlacklist];
+            const isSuccess = await updateNameBlacklistBackend(updatedList);
+
+            if (isSuccess) {
+                nameBlacklist.unshift(bl);
+                renderedNameBlacklistCount = Math.min(renderedNameBlacklistCount + 1, nameBlacklist.length);
+                input.value = '';
+                renderNameBlacklistBatch();
+                alert("🎉 제외 이름가 성공적으로 등록되었습니다!");
+            }
+        }
+
+        async function deleteNameBlacklist(index) {
+            if (keywordSaveInFlight) return;
+            const targetBl = nameBlacklist[index];
+
+            if (!confirm(`제외 이름 '${targetBl}' 를 정말 삭제하시겠습니까?`)) return;
+
+            const updatedList = [...nameBlacklist];
+            updatedList.splice(index, 1);
+
+            const isSuccess = await updateNameBlacklistBackend(updatedList);
+
+            if (isSuccess) {
+                nameBlacklist.splice(index, 1);
+                renderNameBlacklistTags();
+                alert(`🗑️ 제외 이름 '${targetBl}' 가 성공적으로 삭제되었습니다.`);
+            }
+        }
+
+        async function updateNameBlacklistBackend(dataToSend) {
+            keywordSaveInFlight = true;
+            try {
+                const response = await fetch('/api/blacklist-name', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(dataToSend)
+                });
+
+                if (!response.ok) {
+                    throw new Error(`서버 상태 코드: ${response.status}`);
+                }
+
+                return true;
+            } catch (err) {
+                console.error("제외 이름 저장 실패:", err);
+                alert(`❌ 저장에 실패했습니다.\n사유: ${err.message}`);
+                return false;
+            } finally {
+                keywordSaveInFlight = false;
+            }
+        }
+
         window.addEventListener('DOMContentLoaded', async () => {
             await loadKeywords();
             await loadBlacklist();
             await loadTempBlacklist();
+            await loadNameBlacklist();
             setupCategoryInfiniteScroll();
             setupBlacklistInfiniteScroll();
             setupTempBlacklistInfiniteScroll();
+            setupNameBlacklistInfiniteScroll();
         });
 </script>
 </body>

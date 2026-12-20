@@ -691,6 +691,7 @@ BLACKLIST_DB_FILE = "base_info/keyword_list_exclude.json"
 # 🕒 [임시 차단] 영구 차단(위)과 동일하게 동작하지만, 네팔 대홍수 같은 한시적 이벤트 키워드를
 # 따로 모아 수동으로 관리/삭제하려고 분리한 별도 목록. 자동 만료 없음.
 TEMP_BLACKLIST_DB_FILE = "base_info/keyword_list_exclude_temp.json"
+NAME_BLACKLIST_DB_FILE = "base_info/keyword_list_exclude_name.json"  # 국내 감시 제외 이름(영구)
 FILTERED_NEWS_FILE = "news_list_filtered.json"
 STREAM_NEWS_FILE = "news_list_stream.json"
 BLACKLISTED_NEWS_FILE = "news_list_blacklisted.json"
@@ -920,6 +921,7 @@ cached_rss = load_rss()
 
 # ★ 이제 파이썬이 이 변수들을 메모리에 정상적으로 등록했습니다.
 cached_temp_blacklist = load_blacklist(TEMP_BLACKLIST_DB_FILE, [])
+cached_name_blacklist = load_blacklist(NAME_BLACKLIST_DB_FILE, [])
 cached_stream = []
 cached_filtered = []
 cached_blacklisted = []
@@ -1065,6 +1067,7 @@ def rss_monitor_thread(
     is_global=False,
     cached_temp_blacklist_ref=None,
     is_disclosure=False,
+    cached_name_blacklist_ref=None,
 ):
     print(f"📢 {label}RSS 실시간 백그라운드 관제 엔진이 가동되었습니다.")
 
@@ -1124,6 +1127,9 @@ def rss_monitor_thread(
                 current_blacklist = list(cached_blacklist_ref)
                 if cached_temp_blacklist_ref:
                     current_blacklist += list(cached_temp_blacklist_ref)
+                # 국내 '감시 제외 이름'도 제외 단어와 똑같이 적용한다.
+                if cached_name_blacklist_ref:
+                    current_blacklist += list(cached_name_blacklist_ref)
 
             flat_keywords = set()
             for key in ["etc", "sector", "company_kr", "global_company", "brokerage", "performance", "positive", "negative"]:
@@ -1772,6 +1778,12 @@ async def get_temp_blacklist():
     with db_lock: return cached_temp_blacklist
 
 
+@app.get("/api/blacklist-name")
+async def get_name_blacklist():
+    global cached_name_blacklist
+    with db_lock: return cached_name_blacklist
+
+
 @app.get("/api/global-keywords")
 async def get_global_keywords(mode: str = "flat"):
     global cached_global_keywords
@@ -2022,6 +2034,23 @@ async def post_temp_blacklist(updated_blacklist: list = Body(...)):
         cached_temp_blacklist.clear()
         cached_temp_blacklist.extend(unique_keywords(updated_blacklist))
         save_blacklist(cached_temp_blacklist, TEMP_BLACKLIST_DB_FILE)
+
+        _relocate_newly_blacklisted(newly_added, cached_stream, cached_filtered, cached_blacklisted,
+                                     STREAM_NEWS_FILE, FILTERED_NEWS_FILE, BLACKLISTED_NEWS_FILE)
+    return {"status": "success"}
+
+
+@app.post("/api/blacklist-name")
+async def post_name_blacklist(updated_blacklist: list = Body(...)):
+    global cached_name_blacklist
+    with db_lock:
+        old_set = {kw.strip() for kw in cached_name_blacklist if kw.strip()}
+        new_set = {kw.strip() for kw in updated_blacklist if kw.strip()}
+        newly_added = list(new_set - old_set)
+
+        cached_name_blacklist.clear()
+        cached_name_blacklist.extend(unique_keywords(updated_blacklist))
+        save_blacklist(cached_name_blacklist, NAME_BLACKLIST_DB_FILE)
 
         _relocate_newly_blacklisted(newly_added, cached_stream, cached_filtered, cached_blacklisted,
                                      STREAM_NEWS_FILE, FILTERED_NEWS_FILE, BLACKLISTED_NEWS_FILE)
@@ -2350,7 +2379,8 @@ if __name__ == "__main__":
         target=rss_monitor_thread,
         args=(cached_rss, cached_keywords, cached_blacklist, cached_stream, cached_filtered, cached_blacklisted,
               rss_response_status, STREAM_NEWS_FILE, FILTERED_NEWS_FILE, BLACKLISTED_NEWS_FILE, ""),
-        kwargs={"is_global": False, "cached_temp_blacklist_ref": cached_temp_blacklist},
+        kwargs={"is_global": False, "cached_temp_blacklist_ref": cached_temp_blacklist,
+                "cached_name_blacklist_ref": cached_name_blacklist},
         daemon=True,
     )
     monitor.start()
