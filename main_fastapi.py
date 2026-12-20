@@ -502,6 +502,16 @@ GLOBAL_TITLE_KEEP_ENGLISH = [
 ]
 
 
+# 로이터 종목 시세 페이지가 'EKIp.ED - Reuters', 'MNDRS.IS - Reuters'처럼 티커만 제목으로 올라온다.
+# 기사 내용이 없으므로 텔레그램으로 보내지 않는다(피드에는 그대로 남긴다).
+# 티커는 대소문자가 섞일 수 있고, 끝의 ' - 언론사명'은 있어도 되고 없어도 된다.
+_TICKER_ONLY_TITLE = re.compile(r'^\s*[A-Za-z0-9][A-Za-z0-9&_-]*\.[A-Za-z]{1,4}\s*(?:-\s*[^-]{1,40})?$')
+
+
+def is_ticker_only_title(title: str) -> bool:
+    return bool(_TICKER_ONLY_TITLE.match(title or ""))
+
+
 def apply_global_title_replacements(title: str, original_title: str = "") -> str:
     for english, translated in GLOBAL_TITLE_KEEP_ENGLISH:
         match = re.search(english, original_title, flags=re.IGNORECASE)
@@ -1427,6 +1437,9 @@ def rss_monitor_thread(
                                 new_filtered_items if is_disclosure
                                 else filter_telegram_duplicates(new_filtered_items, recent_telegram_titles)
                             )
+                            if is_global:
+                                notify_items = [it for it in notify_items
+                                                if not is_ticker_only_title(it.get("original_title") or it.get("title"))]
                             if is_first_scan:
                                 print(f"🔇 [알림 스킵] 서버 재시작 직후 첫 스캔이라 {len(new_filtered_items)}건의 텔레그램 알림을 건너뜁니다.")
                             elif notify_items:

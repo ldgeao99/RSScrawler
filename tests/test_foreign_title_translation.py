@@ -20,12 +20,13 @@ def _load(*names, **namespace):
 
 class ForeignTitleTranslationTest(unittest.TestCase):
     def setUp(self):
-        ns = _load('is_excluded_global_link', 'DEFAULT_GLOBAL_URL_EXCLUDE', 'should_translate_title', 'translate_foreign_title', 'apply_global_title_replacements',
+        ns = _load('is_ticker_only_title', '_TICKER_ONLY_TITLE', 'is_excluded_global_link', 'DEFAULT_GLOBAL_URL_EXCLUDE', 'should_translate_title', 'translate_foreign_title', 'apply_global_title_replacements',
                    'GLOBAL_TITLE_REPLACEMENTS', 'GLOBAL_TITLE_KEEP_ENGLISH',
                    ENGLISH_TITLE_TRANSLATE_DOMAINS=['financialjuice.com'],
                    translate_title_to_korean=lambda text: f'[ko]{text}')
         self.should = ns['should_translate_title']
         self.translate = ns['translate_foreign_title']
+        self.is_ticker = ns['is_ticker_only_title']
         self.replace = ns['apply_global_title_replacements']
         default = ns['DEFAULT_GLOBAL_URL_EXCLUDE']
         self.is_excluded_link = lambda link, keywords=default: ns['is_excluded_global_link'](link, keywords)
@@ -74,6 +75,13 @@ class ForeignTitleTranslationTest(unittest.TestCase):
 
     def test_elon_musk_is_unified(self):
         self.assertEqual(self.replace('Elon Musk의 xAI, 일론 머스크 발언'), '일론머스크의 xAI, 일론머스크 발언')
+
+    def test_ticker_only_titles_are_detected(self):
+        for title in ('EKIp.ED - Reuters', 'MNDRS.IS - Reuters', 'AAPL.O - Reuters', '005930.KS', 'BRK-B.N - Reuters'):
+            self.assertTrue(self.is_ticker(title), title)
+        for title in ('Oil prices jump - Reuters', 'U.S. stocks rally - Reuters', '마이크론 실적 - Reuters',
+                      'Fed holds rates', 'U.S. - Reuters'):
+            self.assertFalse(self.is_ticker(title), title)
 
     def test_jensen_huang_is_unified(self):
         self.assertEqual(self.replace('Jensen Huang의 국회 의사당 출현 이후 유럽 칩 주식이 혼합되었습니다. - WSJ'),
