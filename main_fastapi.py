@@ -469,6 +469,7 @@ GLOBAL_TITLE_REPLACEMENTS = [
     (r'(?<![A-Za-z])Google(?![A-Za-z])', '구글'),
     (r'(?<![A-Za-z])Meta(?![A-Za-z])', '메타'),
     (r'(?<![A-Za-z])Micron(?![A-Za-z])', '마이크론'),
+    (r'Elon\s+Musk|일론\s*머스크', '일론머스크'),
 ]
 
 

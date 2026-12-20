@@ -53,6 +53,9 @@ class ForeignTitleTranslationTest(unittest.TestCase):
         self.assertEqual(self.replace('Micron의 HBM, MICRON 실적'), '마이크론의 HBM, 마이크론 실적')
         self.assertEqual(self.replace('Microns 단위'), 'Microns 단위')
 
+    def test_elon_musk_is_unified(self):
+        self.assertEqual(self.replace('Elon Musk의 xAI, 일론 머스크 발언'), '일론머스크의 xAI, 일론머스크 발언')
+
     def test_jensen_huang_is_unified(self):
         self.assertEqual(self.replace('Jensen Huang의 국회 의사당 출현 이후 유럽 칩 주식이 혼합되었습니다. - WSJ'),
                          '젠슨황의 국회 의사당 출현 이후 유럽 칩 주식이 혼합되었습니다. - WSJ')
