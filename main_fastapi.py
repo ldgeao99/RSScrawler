@@ -1239,7 +1239,8 @@ def rss_monitor_thread(
                         if link in seen_links: continue
                         # 🌐 [해외] 스포츠 등 관심 밖 섹션 기사는 번역·저장·전송 모두 하지 않는다.
                         # seen_links에 넣어 매 스캔마다 다시 판별하지 않게 한다.
-                        if is_global and is_excluded_global_link(link, url_exclude_keywords):
+                        if (is_global and ch.get("url_exclude", True)
+                                and is_excluded_global_link(link, url_exclude_keywords)):
                             seen_links.add(link)
                             continue
                         title = re.sub(r'\s+-\s+한국경제$', '', entry.get("title", ""))
@@ -1885,7 +1886,7 @@ async def get_global_rss_channels():
 
             response_channels.append(
                 {"name": ch_name, "url": ch_url, "enabled": ch.get("enabled", True), "today_count": today_count,
-                 "status_code": ch_status})
+                 "status_code": ch_status, "url_exclude": ch.get("url_exclude", True)})
         return response_channels
 
 
@@ -2149,8 +2150,10 @@ async def post_global_rss(updated_rss_urls: list = Body(...)):
     with db_lock:
         cached_global_rss.clear()
         for item in updated_rss_urls:
+            # url_exclude: 이 채널에 URL 감시 제외 키워드를 적용할지(기본 적용).
             cached_global_rss.append(
-                {"name": item.get("name", "수집 채널"), "url": item.get("url", ""), "enabled": item.get("enabled", True)})
+                {"name": item.get("name", "수집 채널"), "url": item.get("url", ""), "enabled": item.get("enabled", True),
+                 "url_exclude": item.get("url_exclude", True) is not False})
         save_rss(cached_global_rss, GLOBAL_RSS_DB_FILE)
     return {"status": "success"}
 

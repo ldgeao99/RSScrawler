@@ -118,7 +118,7 @@
             </div>
 
             <div class="overflow-x-auto">
-                <table class="w-full min-w-[960px] text-left text-xs border-collapse">
+                <table class="w-full min-w-[1080px] text-left text-xs border-collapse">
                     <thead>
                         <tr class="border-b border-slate-800 text-slate-400 text-[11px] uppercase tracking-wider">
                             <th class="py-3 px-4 text-center font-bold" style="width: 130px;">수집 활성화</th>
@@ -126,6 +126,7 @@
                             <th class="py-3 px-4 font-bold" style="width: 250px;">RSS URL 주소</th>
                             <th class="py-3 px-4 text-center font-bold" style="width: 120px;">최근 응답코드</th>
                             <th class="py-3 px-4 text-center font-bold" style="width: 140px;">오늘 수집량</th>
+                            <th class="py-3 px-4 text-center font-bold" style="width: 120px;" title="켜면 이 채널 기사에 URL 감시 제외 키워드를 적용합니다">URL 제외 적용</th>
                             <th class="py-3 px-4 text-center font-bold" style="width: 150px;">관리</th>
                         </tr>
                     </thead>
@@ -199,7 +200,7 @@
             if (rssList.length === 0) {
                 tbody.innerHTML = `
                     <tr>
-                        <td colspan="6" class="text-center text-slate-600 py-16 border-b border-slate-800/50">
+                        <td colspan="7" class="text-center text-slate-600 py-16 border-b border-slate-800/50">
                             구독 중인 뉴스 피드가 없습니다. 상단에서 추가해 주세요.
                         </td>
                     </tr>`;
@@ -208,6 +209,8 @@
 
             rssList.forEach((ch, index) => {
                 const isChecked = ch.enabled !== false ? 'checked' : '';
+                // 예전에 등록한 채널은 값이 없으므로 '적용'으로 본다(기존 동작 유지).
+                const urlExcludeChecked = ch.url_exclude !== false ? 'checked' : '';
                 const badgeClass = ch.enabled !== false
                     ? "bg-emerald-950/60 text-emerald-400 border-emerald-500/20"
                     : "bg-slate-800/60 text-slate-500 border-slate-700/50";
@@ -247,6 +250,13 @@
 
                         <td class="py-3 px-4 text-center font-mono font-bold text-slate-600">
                             -
+                        </td>
+
+                        <td class="py-3 px-4 text-center opacity-40 pointer-events-none">
+                            <label class="switch shrink-0">
+                                <input type="checkbox" ${urlExcludeChecked}>
+                                <span class="slider"></span>
+                            </label>
                         </td>
 
                         <td class="py-3 px-4 text-center">
@@ -298,6 +308,13 @@
                                     ${ch.today_count || 0}
                                 </span> 건
                             </span>
+                        </td>
+
+                        <td class="py-4 px-4 text-center">
+                            <label class="switch shrink-0" title="URL 감시 제외 키워드를 이 채널에 적용">
+                                <input type="checkbox" ${urlExcludeChecked} onchange="toggleUrlExcludeForChannel(${index}, this.checked)">
+                                <span class="slider"></span>
+                            </label>
                         </td>
 
                         <td class="py-4 px-4 text-center">
@@ -359,6 +376,13 @@
         }
 
         // 토글 스위치 이벤트 처리
+        // 채널별 URL 감시 제외 키워드 적용 여부
+        async function toggleUrlExcludeForChannel(index, applied) {
+            rssList[index].url_exclude = applied;
+            await saveRssChannels();
+            renderTable();
+        }
+
         async function toggleChannel(index, enabled) {
             rssList[index].enabled = enabled;
             await saveRssChannels();
@@ -393,7 +417,7 @@
                 return;
             }
 
-            rssList.push({ name: finalName, url: url, enabled: true });
+            rssList.push({ name: finalName, url: url, enabled: true, url_exclude: true });
             await saveRssChannels();
 
             nameInput.value = '';
