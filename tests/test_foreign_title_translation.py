@@ -18,13 +18,20 @@ def _load(*names, **namespace):
 
 class ForeignTitleTranslationTest(unittest.TestCase):
     def setUp(self):
-        ns = _load('should_translate_title', 'translate_foreign_title', 'apply_global_title_replacements',
+        ns = _load('is_ticker_only_title', '_TICKER_ONLY_TITLE', 'should_translate_title', 'translate_foreign_title', 'apply_global_title_replacements',
                    'GLOBAL_TITLE_REPLACEMENTS', 'GLOBAL_TITLE_KEEP_ENGLISH',
                    ENGLISH_TITLE_TRANSLATE_DOMAINS=['financialjuice.com'],
                    translate_title_to_korean=lambda text: f'[ko]{text}')
         self.should = ns['should_translate_title']
         self.translate = ns['translate_foreign_title']
         self.replace = ns['apply_global_title_replacements']
+        self.is_ticker = ns['is_ticker_only_title']
+
+    def test_ticker_only_titles_are_detected(self):
+        for title in ('MNDRS.IS - Reuters', 'AAPL.O - Reuters', '005930.KS', 'BRK-B.N - Reuters'):
+            self.assertTrue(self.is_ticker(title), title)
+        for title in ('Oil prices jump - Reuters', 'U.S. stocks rally - Reuters', '마이크론 실적 - Reuters', 'Fed holds rates'):
+            self.assertFalse(self.is_ticker(title), title)
 
     def test_trump_accounts_stays_english(self):
         original = 'Treasury opens Trump accounts for newborns'
