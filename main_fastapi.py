@@ -679,6 +679,16 @@ def resolve_google_news_link(url: str) -> str:
     return result
 
 
+# 🌐 [해외] 링크 주소로 걸러낼 섹션. 예: 로이터 스포츠(https://www.reuters.com/sports/soccer/...).
+GLOBAL_EXCLUDED_LINK_PATTERNS = [
+    r'^https?://(?:www\.)?reuters\.com/sports?(?:/|$)',
+]
+
+
+def is_excluded_global_link(link: str) -> bool:
+    return any(re.search(pattern, link or "", flags=re.IGNORECASE) for pattern in GLOBAL_EXCLUDED_LINK_PATTERNS)
+
+
 def resolve_link(url: str) -> str:
     """단축 링크 → 최종 목적지, 그 결과가 구글 뉴스 링크면 실제 언론사 URL까지 한 번에 풀어 반환한다."""
     return resolve_google_news_link(resolve_short_link(url))
@@ -1213,6 +1223,11 @@ def rss_monitor_thread(
                         # 재수집 시 중복 판별이 정확히 맞는다.
                         link = resolve_link(entry.get("link", ""))
                         if link in seen_links: continue
+                        # 🌐 [해외] 스포츠 등 관심 밖 섹션 기사는 번역·저장·전송 모두 하지 않는다.
+                        # seen_links에 넣어 매 스캔마다 다시 판별하지 않게 한다.
+                        if is_global and is_excluded_global_link(link):
+                            seen_links.add(link)
+                            continue
                         title = re.sub(r'\s+-\s+한국경제$', '', entry.get("title", ""))
                         title = re.sub(r'^\s*FinancialJuice\s*:\s*', '', title, flags=re.IGNORECASE)
                         ch_entries.append((title, link, entry))

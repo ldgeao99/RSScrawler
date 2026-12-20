@@ -18,7 +18,7 @@ def _load(*names, **namespace):
 
 class ForeignTitleTranslationTest(unittest.TestCase):
     def setUp(self):
-        ns = _load('is_ticker_only_title', '_TICKER_ONLY_TITLE', 'should_translate_title', 'translate_foreign_title', 'apply_global_title_replacements',
+        ns = _load('is_excluded_global_link', 'GLOBAL_EXCLUDED_LINK_PATTERNS', 'is_ticker_only_title', '_TICKER_ONLY_TITLE', 'should_translate_title', 'translate_foreign_title', 'apply_global_title_replacements',
                    'GLOBAL_TITLE_REPLACEMENTS', 'GLOBAL_TITLE_KEEP_ENGLISH',
                    ENGLISH_TITLE_TRANSLATE_DOMAINS=['financialjuice.com'],
                    translate_title_to_korean=lambda text: f'[ko]{text}')
@@ -26,6 +26,15 @@ class ForeignTitleTranslationTest(unittest.TestCase):
         self.translate = ns['translate_foreign_title']
         self.replace = ns['apply_global_title_replacements']
         self.is_ticker = ns['is_ticker_only_title']
+        self.is_excluded_link = ns['is_excluded_global_link']
+
+    def test_reuters_sports_links_are_excluded(self):
+        self.assertTrue(self.is_excluded_link(
+            'https://www.reuters.com/sports/soccer/arteta-backs-man-utd-beat-drop-ahead-arsenal-clash-2026-12-18/'))
+        self.assertTrue(self.is_excluded_link('https://reuters.com/sports/'))
+        self.assertFalse(self.is_excluded_link('https://www.reuters.com/markets/us/stocks-rally-2026-12-18/'))
+        self.assertFalse(self.is_excluded_link('https://www.reuters.com/business/sportswear-maker-nike-2026-12-18/'))
+        self.assertFalse(self.is_excluded_link('https://www.bloomberg.com/news/articles/sports-deal'))
 
     def test_ticker_only_titles_are_detected(self):
         for title in ('MNDRS.IS - Reuters', 'AAPL.O - Reuters', '005930.KS', 'BRK-B.N - Reuters'):
