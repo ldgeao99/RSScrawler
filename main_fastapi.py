@@ -679,14 +679,35 @@ def resolve_google_news_link(url: str) -> str:
     return result
 
 
-# 🌐 [해외] 링크 주소로 걸러낼 섹션. 예: 로이터 스포츠(https://www.reuters.com/sports/soccer/...).
-GLOBAL_EXCLUDED_LINK_PATTERNS = [
-    r'^https?://(?:www\.)?reuters\.com/sports?(?:/|$)',
-]
+# 🌐 [해외] URL 감시 제외 키워드. 해외 RSS 관리 화면에서 등록하며, 파일이 없으면 'sports'로 시작한다.
+GLOBAL_URL_EXCLUDE_DB_FILE = "base_info/global_url_exclude_keywords.json"
+DEFAULT_GLOBAL_URL_EXCLUDE = ["sports"]
 
 
-def is_excluded_global_link(link: str) -> bool:
-    return any(re.search(pattern, link or "", flags=re.IGNORECASE) for pattern in GLOBAL_EXCLUDED_LINK_PATTERNS)
+def is_excluded_global_link(link: str, keywords) -> bool:
+    """URL 감시 제외 키워드 판별.
+    - 일반 단어: 주소의 경로 한 칸과 정확히 같을 때 제외(대소문자 무시).
+      'sports'는 reuters.com/sports/soccer/... 를 잡고 /business/sportswear-.../ 는 잡지 않는다.
+    - '.'이나 '/'가 들어간 값(예: espn.com, /live/): 주소에 그 문자열이 들어 있으면 제외.
+    - '/패턴/': 정규식으로 주소 전체를 검사."""
+    link = link or ""
+    segments = {seg.lower() for seg in urllib.parse.urlparse(link).path.split("/") if seg}
+    for kw in keywords:
+        kw = (kw or "").strip()
+        if not kw:
+            continue
+        if len(kw) > 2 and kw.startswith("/") and kw.endswith("/"):
+            try:
+                if re.search(kw[1:-1], link, flags=re.IGNORECASE):
+                    return True
+            except re.error:
+                pass
+        elif "." in kw or "/" in kw:
+            if kw.lower() in link.lower():
+                return True
+        elif kw.lower() in segments:
+            return True
+    return False
 
 
 def resolve_link(url: str) -> str:
@@ -942,6 +963,7 @@ rss_response_status = {}
 cached_global_keywords = load_keywords(GLOBAL_KEYWORD_DB_FILE, DEFAULT_GLOBAL_CATEGORIZED_KEYWORDS)
 cached_global_blacklist = load_blacklist(GLOBAL_BLACKLIST_DB_FILE, DEFAULT_GLOBAL_BLACKLIST)
 cached_global_temp_blacklist = load_blacklist(GLOBAL_TEMP_BLACKLIST_DB_FILE, [])
+cached_global_url_exclude = load_blacklist(GLOBAL_URL_EXCLUDE_DB_FILE, list(DEFAULT_GLOBAL_URL_EXCLUDE))
 cached_global_rss = load_rss(GLOBAL_RSS_DB_FILE, DEFAULT_GLOBAL_RSS_CHANNELS)
 
 cached_global_stream = []
@@ -1135,6 +1157,7 @@ def rss_monitor_thread(
                 categorized_kw = dict(cached_keywords_ref)
                 # 영구 차단 + 임시 차단을 합쳐서 동일하게 제외 필터로 적용한다.
                 current_blacklist = list(cached_blacklist_ref)
+                url_exclude_keywords = list(cached_global_url_exclude) if is_global else []
                 if cached_temp_blacklist_ref:
                     current_blacklist += list(cached_temp_blacklist_ref)
                 # 국내 '감시 제외 이름'도 제외 단어와 똑같이 적용한다.
@@ -1225,7 +1248,7 @@ def rss_monitor_thread(
                         if link in seen_links: continue
                         # 🌐 [해외] 스포츠 등 관심 밖 섹션 기사는 번역·저장·전송 모두 하지 않는다.
                         # seen_links에 넣어 매 스캔마다 다시 판별하지 않게 한다.
-                        if is_global and is_excluded_global_link(link):
+                        if is_global and is_excluded_global_link(link, url_exclude_keywords):
                             seen_links.add(link)
                             continue
                         title = re.sub(r'\s+-\s+한국경제$', '', entry.get("title", ""))
@@ -2115,6 +2138,20 @@ async def post_rss(updated_rss_urls: list = Body(...)):
             cached_rss.append(
                 {"name": item.get("name", "수집 채널"), "url": item.get("url", ""), "enabled": item.get("enabled", True)})
         save_rss(cached_rss)
+    return {"status": "success"}
+
+
+@app.get("/api/global-url-exclude")
+async def get_global_url_exclude():
+    with db_lock: return cached_global_url_exclude
+
+
+@app.post("/api/global-url-exclude")
+async def post_global_url_exclude(updated_keywords: list = Body(...)):
+    with db_lock:
+        cached_global_url_exclude.clear()
+        cached_global_url_exclude.extend(unique_keywords(updated_keywords))
+        save_blacklist(cached_global_url_exclude, GLOBAL_URL_EXCLUDE_DB_FILE)
     return {"status": "success"}
 
 

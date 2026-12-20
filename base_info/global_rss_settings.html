@@ -90,6 +90,24 @@
             </div>
         </section>
 
+        <section class="bg-slate-900 border border-slate-800/80 rounded-2xl p-6 shadow-xl">
+            <h2 class="text-sm font-bold text-rose-400 uppercase tracking-wider mb-1 flex items-center gap-1.5">
+                <span>🚫</span> URL 감시 제외 키워드
+            </h2>
+            <p class="text-[11px] text-slate-500 mb-4">※ 기사 주소에 이 키워드가 있으면 번역·저장·텔레그램 전송을 모두 하지 않습니다.
+                일반 단어는 주소의 경로 한 칸과 같을 때 제외합니다(예: <span class="font-mono text-slate-400">sports</span> → reuters.com/<b>sports</b>/soccer/…).
+                <span class="font-mono text-slate-400">.</span>이나 <span class="font-mono text-slate-400">/</span>가 들어가면 주소에 포함될 때, <span class="font-mono text-slate-400">/패턴/</span>은 정규식으로 검사합니다.</p>
+            <div class="flex gap-3 bg-slate-950 p-3 rounded-xl border border-slate-850">
+                <input type="text" id="urlExcludeInput" placeholder="제외할 URL 키워드 입력 (예: sports)"
+                       class="flex-1 bg-slate-900 border border-slate-800 text-sm px-4 py-2 rounded-lg focus:outline-none focus:border-rose-500 text-slate-100 placeholder:text-slate-600"
+                       onkeypress="if(event.key === 'Enter') addUrlExclude()">
+                <button onclick="addUrlExclude()" class="bg-rose-600 hover:bg-rose-500 text-sm text-white px-5 py-2 rounded-lg font-bold transition-colors shrink-0">
+                    추가
+                </button>
+            </div>
+            <div id="urlExcludeTags" class="flex flex-wrap gap-1.5 mt-3"></div>
+        </section>
+
         <section class="bg-slate-900 border border-slate-800/80 rounded-2xl p-6 shadow-xl overflow-hidden">
             <div class="flex flex-col md:flex-row md:justify-between md:items-center gap-2 md:gap-0 mb-6 pb-2 border-b border-slate-800">
                 <div class="flex items-center gap-2 flex-wrap">
@@ -408,8 +426,91 @@
             }
         }
 
+
+        // 🚫 URL 감시 제외 키워드 (3초 자동 갱신과 무관하게 따로 불러오고 저장한다)
+        let urlExcludeKeywords = [];
+        let urlExcludeSaving = false;
+
+        function renderUrlExclude() {
+            const box = document.getElementById('urlExcludeTags');
+            box.innerHTML = '';
+            if (urlExcludeKeywords.length === 0) {
+                box.innerHTML = '<span class="text-slate-600 text-[11px]">등록된 URL 제외 키워드가 없습니다.</span>';
+                return;
+            }
+            urlExcludeKeywords.forEach((kw, index) => {
+                const tag = document.createElement('span');
+                tag.className = 'inline-flex items-center gap-1 bg-rose-950/30 text-rose-300 text-[11px] px-2.5 py-1 rounded border border-rose-900/50 font-semibold font-mono';
+                const label = document.createElement('span');
+                label.textContent = kw;
+                const del = document.createElement('button');
+                del.className = 'text-rose-400 hover:text-rose-200 font-bold ml-1 text-xs';
+                del.innerHTML = '&times;';
+                del.onclick = () => deleteUrlExclude(index);
+                tag.append(label, del);
+                box.appendChild(tag);
+            });
+        }
+
+        async function loadUrlExclude() {
+            try {
+                const res = await fetch('/api/global-url-exclude');
+                urlExcludeKeywords = await res.json();
+                renderUrlExclude();
+            } catch (err) {
+                console.error('URL 제외 키워드 로드 실패:', err);
+            }
+        }
+
+        async function saveUrlExclude(list) {
+            urlExcludeSaving = true;
+            try {
+                const res = await fetch('/api/global-url-exclude', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(list)
+                });
+                if (!res.ok) throw new Error(`서버 상태 코드: ${res.status}`);
+                return true;
+            } catch (err) {
+                alert(`❌ 저장에 실패했습니다.\n사유: ${err.message}`);
+                return false;
+            } finally {
+                urlExcludeSaving = false;
+            }
+        }
+
+        async function addUrlExclude() {
+            if (urlExcludeSaving) return;
+            const input = document.getElementById('urlExcludeInput');
+            const kw = input.value.trim();
+            if (!kw) return;
+            if (urlExcludeKeywords.some(k => k.toLowerCase() === kw.toLowerCase())) {
+                alert('이미 등록된 URL 제외 키워드입니다.');
+                return;
+            }
+            const updated = [kw, ...urlExcludeKeywords];
+            if (await saveUrlExclude(updated)) {
+                urlExcludeKeywords = updated;
+                input.value = '';
+                renderUrlExclude();
+            }
+        }
+
+        async function deleteUrlExclude(index) {
+            if (urlExcludeSaving) return;
+            const target = urlExcludeKeywords[index];
+            if (!confirm(`URL 제외 키워드 '${target}' 를 삭제하시겠습니까?`)) return;
+            const updated = urlExcludeKeywords.filter((_, i) => i !== index);
+            if (await saveUrlExclude(updated)) {
+                urlExcludeKeywords = updated;
+                renderUrlExclude();
+            }
+        }
+
         // 최초 실행 및 실시간 데이터 갱신 루프 (3초마다 자동 리프레시되면서 응답코드 최신화)
         loadRssChannels();
+        loadUrlExclude();
         setInterval(loadRssChannels, 3000);
     </script>
 </body>

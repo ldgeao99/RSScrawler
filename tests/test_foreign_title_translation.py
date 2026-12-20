@@ -1,6 +1,7 @@
 import ast
 import pathlib
 import re
+import urllib.parse
 import unittest
 
 SOURCE = pathlib.Path(__file__).resolve().parent.parent / 'main_fastapi.py'
@@ -12,13 +13,14 @@ def _load(*names, **namespace):
              if (isinstance(node, ast.FunctionDef) and node.name in names)
              or (isinstance(node, ast.Assign) and getattr(node.targets[0], 'id', None) in names)]
     namespace['re'] = re
+    namespace['urllib'] = urllib
     exec(compile(ast.Module(body=nodes, type_ignores=[]), str(SOURCE), 'exec'), namespace)
     return namespace
 
 
 class ForeignTitleTranslationTest(unittest.TestCase):
     def setUp(self):
-        ns = _load('is_excluded_global_link', 'GLOBAL_EXCLUDED_LINK_PATTERNS', 'is_ticker_only_title', '_TICKER_ONLY_TITLE', 'should_translate_title', 'translate_foreign_title', 'apply_global_title_replacements',
+        ns = _load('is_excluded_global_link', 'DEFAULT_GLOBAL_URL_EXCLUDE', 'is_ticker_only_title', '_TICKER_ONLY_TITLE', 'should_translate_title', 'translate_foreign_title', 'apply_global_title_replacements',
                    'GLOBAL_TITLE_REPLACEMENTS', 'GLOBAL_TITLE_KEEP_ENGLISH',
                    ENGLISH_TITLE_TRANSLATE_DOMAINS=['financialjuice.com'],
                    translate_title_to_korean=lambda text: f'[ko]{text}')
@@ -26,7 +28,8 @@ class ForeignTitleTranslationTest(unittest.TestCase):
         self.translate = ns['translate_foreign_title']
         self.replace = ns['apply_global_title_replacements']
         self.is_ticker = ns['is_ticker_only_title']
-        self.is_excluded_link = ns['is_excluded_global_link']
+        default = ns['DEFAULT_GLOBAL_URL_EXCLUDE']
+        self.is_excluded_link = lambda link, keywords=default: ns['is_excluded_global_link'](link, keywords)
 
     def test_reuters_sports_links_are_excluded(self):
         self.assertTrue(self.is_excluded_link(
@@ -35,6 +38,13 @@ class ForeignTitleTranslationTest(unittest.TestCase):
         self.assertFalse(self.is_excluded_link('https://www.reuters.com/markets/us/stocks-rally-2026-12-18/'))
         self.assertFalse(self.is_excluded_link('https://www.reuters.com/business/sportswear-maker-nike-2026-12-18/'))
         self.assertFalse(self.is_excluded_link('https://www.bloomberg.com/news/articles/sports-deal'))
+
+    def test_url_exclude_keyword_kinds(self):
+        link = 'https://www.cnbc.com/2026/12/18/live-updates/espn.html'
+        self.assertTrue(self.is_excluded_link(link, ['LIVE-UPDATES']))      # 경로 한 칸 일치
+        self.assertTrue(self.is_excluded_link(link, ['espn.html']))         # '.' 포함 → 부분 문자열
+        self.assertTrue(self.is_excluded_link(link, ['/cnbc\\.com/2026/']))  # 정규식
+        self.assertFalse(self.is_excluded_link(link, ['live', '', '/[/']))  # 부분 단어·빈값·잘못된 정규식
 
     def test_ticker_only_titles_are_detected(self):
         for title in ('MNDRS.IS - Reuters', 'AAPL.O - Reuters', '005930.KS', 'BRK-B.N - Reuters'):
