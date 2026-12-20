@@ -518,17 +518,19 @@
                 urlExcludeKeywords = updated;
                 input.value = '';
                 renderUrlExclude();
+                alert("🎉 제외 단어가 성공적으로 등록되었습니다!");
             }
         }
 
         async function deleteUrlExclude(index) {
             if (urlExcludeSaving) return;
             const target = urlExcludeKeywords[index];
-            if (!confirm(`URL 제외 키워드 '${target}' 를 삭제하시겠습니까?`)) return;
+            if (!confirm(`제외 단어 '${target}' 를 정말 삭제하시겠습니까?`)) return;
             const updated = urlExcludeKeywords.filter((_, i) => i !== index);
             if (await saveUrlExclude(updated)) {
                 urlExcludeKeywords = updated;
                 renderUrlExclude();
+                alert(`🗑️ 제외 단어 '${target}' 가 성공적으로 삭제되었습니다.`);
             }
         }
 
