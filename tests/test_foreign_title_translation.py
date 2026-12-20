@@ -49,6 +49,10 @@ class ForeignTitleTranslationTest(unittest.TestCase):
         # 다른 영어 단어의 일부는 바꾸지 않는다.
         self.assertEqual(self.replace('Metals 가격, Googled'), 'Metals 가격, Googled')
 
+    def test_micron_becomes_korean(self):
+        self.assertEqual(self.replace('Micron의 HBM, MICRON 실적'), '마이크론의 HBM, 마이크론 실적')
+        self.assertEqual(self.replace('Microns 단위'), 'Microns 단위')
+
     def test_jensen_huang_is_unified(self):
         self.assertEqual(self.replace('Jensen Huang의 국회 의사당 출현 이후 유럽 칩 주식이 혼합되었습니다. - WSJ'),
                          '젠슨황의 국회 의사당 출현 이후 유럽 칩 주식이 혼합되었습니다. - WSJ')

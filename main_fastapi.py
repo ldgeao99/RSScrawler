@@ -468,6 +468,7 @@ GLOBAL_TITLE_REPLACEMENTS = [
     (r'(?<![A-Za-z])Tesla(?![A-Za-z])|테 슬라', '테슬라'),
     (r'(?<![A-Za-z])Google(?![A-Za-z])', '구글'),
     (r'(?<![A-Za-z])Meta(?![A-Za-z])', '메타'),
+    (r'(?<![A-Za-z])Micron(?![A-Za-z])', '마이크론'),
 ]
 
 
