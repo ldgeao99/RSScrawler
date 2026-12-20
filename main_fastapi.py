@@ -30,6 +30,7 @@ import disclosure_back_up_scheduler
 import schedule_extraction_scheduler
 import company_list_sync_scheduler
 import batch_logger
+import morning_digest
 from disclosure_earnings_alert import (
     build_earnings_alert,
     fetch_fair_disclosure_title,
@@ -281,6 +282,27 @@ def send_telegram_notification(items, is_global=False, is_disclosure=False):
             disclosure_earnings_store.record_notification(item, text, earnings_record, delivery_status)
 
         time.sleep(0.3)  # 텔레그램 플러드 제한 방지용 짧은 간격
+
+
+def send_telegram_text(text, is_disclosure=False):
+    """완성된 HTML 메시지 한 통을 보낸다(모음 알림 등). 실패하면 예외를 올려 호출부가 재시도할 수 있게 한다."""
+    bot_token, chat_id = telegram_target(is_disclosure)
+    if not bot_token or not chat_id:
+        logger.info("텔레그램 설정이 없어 메시지 전송을 생략합니다.")
+        return
+    resp = requests.post(
+        f"https://api.telegram.org/bot{bot_token}/sendMessage",
+        json={"chat_id": chat_id, "text": text, "parse_mode": "HTML", "disable_web_page_preview": True},
+        timeout=10,
+    )
+    if resp.status_code != 200 or resp.json().get("ok") is not True:
+        raise RuntimeError(f"텔레그램 전송 실패 ({resp.status_code}): {resp.text[:200]}")
+    time.sleep(0.3)
+
+
+def _snapshot_domestic_stream():
+    with db_lock:
+        return list(cached_stream)
 
 # ====================================================
 # 🌐 [해외] 영문 피드(FinancialJuice 등) 제목 한글 번역 — 구글 무료 엔드포인트를 우선 쓰고,
@@ -2428,6 +2450,13 @@ if __name__ == "__main__":
         logger.info("⚡ [엔진 직결] Uvicorn 루프에 기업명 동기화 스케줄러 비동기 태스크 등록을 완료했습니다.")
 
         # 🩺 구글 번역 무료 엔드포인트 상시 헬스체크 등록 (10분 주기)
+        asyncio.create_task(morning_digest.morning_digest_scheduler(
+            get_stream_items=_snapshot_domestic_stream,
+            send_message=send_telegram_text,
+            shorten_link=shorten_telegram_link,
+        ))
+        logger.info("⚡ [엔진 직결] Uvicorn 루프에 美증시 특징주 아침 모음 스케줄러 등록을 완료했습니다.")
+
         asyncio.create_task(google_translate_health_check_loop())
         logger.info("⚡ [엔진 직결] Uvicorn 루프에 구글 번역 헬스체크 비동기 태스크 등록을 완료했습니다.")
 
