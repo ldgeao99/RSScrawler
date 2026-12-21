@@ -48,7 +48,7 @@ def select_digest_items(items, start, end, keyword=DIGEST_KEYWORD):
 
 def format_digest_messages(items, now, shorten_link=lambda link: link):
     """텔레그램 HTML 메시지 목록. 길면 여러 통으로 나눈다."""
-    header = f"🇺🇸 <b>美증시 특징주 모음</b> ({now.strftime('%m/%d')} {SEND_AT.strftime('%H:%M')})"
+    header = f"🟢🇺🇸 <b>美증시 특징주 모음</b> ({now.strftime('%m/%d')} {SEND_AT.strftime('%H:%M')})"
     if not items:
         return []
     blocks = [f"{i}. {html.escape(item['title'])}\n{html.escape(shorten_link(item.get('link', '')))}"

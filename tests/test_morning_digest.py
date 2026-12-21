@@ -36,7 +36,7 @@ class MorningDigestTest(unittest.TestCase):
         items = [{'title': '[美증시 특징주] A&B 급등', 'link': 'https://n.example/1'},
                  {'title': '[美증시 특징주] C 하락', 'link': 'https://n.example/2'}]
         self.assertEqual(digest.format_digest_messages(items, NOW), [
-            '🇺🇸 <b>美증시 특징주 모음</b> (12/21 06:30)\n\n'
+            '🟢🇺🇸 <b>美증시 특징주 모음</b> (12/21 06:30)\n\n'
             '1. [美증시 특징주] A&amp;B 급등\nhttps://n.example/1\n\n'
             '2. [美증시 특징주] C 하락\nhttps://n.example/2'])
         many = [{'title': '[美증시 특징주] ' + 'x' * 200, 'link': 'https://n.example/'} for _ in range(40)]
